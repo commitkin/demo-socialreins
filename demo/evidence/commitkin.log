@@ -1,0 +1,56 @@
+Historical replay of jsdom PR 4483 against SocialReins before PR 534
+https://github.com/commitkin/demo-jsdom-matchmedia/pull/1
+Commitkin App 2043789 / check 160220807940 / failure
+Run 01a2ae57-06c3-793f-bb6d-e28b2a21e0de
+Execution 01a2ae57-06c6-7307-b073-eb0811806b95
+Actions https://github.com/commitkin/demo-socialreins/actions/runs/51825123023 / job 160220821356
+Producer base 1263963171a51e29e2f06e7647d49291d5b1fb3b (jsdom a9029cfca4672f5d8e910b5b33938839a4b326ed)
+Producer head 28d36122d14ea831fdcc7c60a16b7c864ec2aaa1 (jsdom 6edfc1d568e72fb42fff11a7e92365c74610e9e6)
+Proposed merge 276834150547f473be45dd333381d0c1ef37326c (same tree as head)
+Consumer bc5819c889d5218a80b4ee3de05aae5cc9a36070 (SocialReins 7cc88ef126926f94068e6b83944b540d037816bb)
+npm test -- tests/unit/best-times.test.tsx
+The demo pre-generates jsdom with Wireit and drops scripts.prepare for offline repacking.
+The consumer omits eslint-config-next and its unused dependency tree due to ESLint 10 peer conflicts.
+The 370 retained package entries match the original lock. The test mocks analytics.
+
+Selected Actions output in order, base then proposed merge. One attempt per side.
+Node v24.24.0 npm 11.21.3 linux x64
+jsdom 31.0.1 /work/node_modules/jsdom/lib/api.js
+Loaded /work/node_modules/jsdom/lib/jsdom/browser/Window.js SHA256 571b8b0b297eed3221f2901e1d445de4c147400023c1aa416544f8342dfbf3c3
+Vitest 5.1.2 undici 8.12.3
+Viewport 1024 matchMedia undefined min-width 640px undefined
+COMMITKIN_PACKAGE {"artifact":"62ce5722846f131330b5abfd6a5f586dab6224eda132ab900b82845b8010979a","installed":"62ce5722846f131330b5abfd6a5f586dab6224eda132ab900b82845b8010979a","dependencies":"3f0a9d7ac318d8e17ce3514597eb0f6d42e409ba0d4429d1b783725d47e8743f"}
+COMMITKIN_TEST_START
+> vitest run tests/unit/best-times.test.tsx --run --reporter=json --outputFile=/tmp/commitkin-results-0lEzeL/report.json
+COMMITKIN_RESULTS {"passed":10,"failures":[]}
+Node v24.24.0 npm 11.21.3 linux x64
+jsdom 31.0.1 /work/node_modules/jsdom/lib/api.js
+Loaded /work/node_modules/jsdom/lib/jsdom/browser/Window.js SHA256 246cd44b83df21fa16cafb42c07ac815f1dabb57f0e0d3efad6cca9af091c94b
+Vitest 5.1.2 undici 8.12.3
+Viewport 1024 matchMedia function min-width 640px true
+COMMITKIN_PACKAGE {"artifact":"5148eed452850be828f58c529b69ed72f231252cd73744994cf6aab2261be6be","installed":"5148eed452850be828f58c529b69ed72f231252cd73744994cf6aab2261be6be","dependencies":"3f0a9d7ac318d8e17ce3514597eb0f6d42e409ba0d4429d1b783725d47e8743f"}
+COMMITKIN_TEST_START
+> vitest run tests/unit/best-times.test.tsx --run --reporter=json --outputFile=/tmp/commitkin-results-eO5qql/report.json
+COMMITKIN_RESULTS {"passed":9,"failures":["/work/tests/unit/best-times.test.tsx BestTimeSuggestions reads nothing while the schedule row is hidden, then reads when it opens AssertionError: expected \"vi.fn()\" to not be called at all, but actually been called 1 times\u001b[90m\n\nReceived:\n\n\u001b[1m  1st vi.fn() call:\n\n\u001b[22m    Array [\n      \"bluesky\",\n      \"UTC\",\n      \"s1\",\n    ]\n\u001b[39m\u001b[90m\n\nNumber of calls: \u001b[1m1\u001b[22m\n\u001b[39m\n    at Proxy.<anonymous> (file:///work/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1931:51)\n    at Proxy.<anonymous> (file:///work/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1659:14)\n    at Proxy.methodWrapper (file:///work/node_modules/chai/index.js:1737:25)\n    at /work/tests/unit/best-times.test.tsx:67:30\n    at async file:///work/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"]}
+
+Vitest failure decoded from the candidate JSON report with ANSI colors removed
+/work/tests/unit/best-times.test.tsx BestTimeSuggestions reads nothing while the schedule row is hidden, then reads when it opens AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      "bluesky",
+      "UTC",
+      "s1",
+    ]
+
+
+Number of calls: 1
+
+    at Proxy.<anonymous> (file:///work/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1931:51)
+    at Proxy.<anonymous> (file:///work/node_modules/vitest/dist/chunks/index.D5jWOaqm.js:1659:14)
+    at Proxy.methodWrapper (file:///work/node_modules/chai/index.js:1737:25)
+    at /work/tests/unit/best-times.test.tsx:67:30
+    at async file:///work/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20
