@@ -1,0 +1,12 @@
+const { createHash } = require("node:crypto");
+const { readFileSync } = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const { JSDOM } = require("jsdom");
+const { window } = new JSDOM();
+const file = require.resolve("jsdom/lib/jsdom/browser/Window.js");
+console.log("Node", process.version, "npm", execFileSync("npm", ["-v"], { encoding: "utf8" }).trim(), process.platform, process.arch);
+console.log("jsdom", require("jsdom/package.json").version, require.resolve("jsdom"));
+console.log("Loaded", require.cache[file].filename, "SHA256", createHash("sha256").update(readFileSync(file)).digest("hex"));
+console.log("Vitest", require("vitest/package.json").version, "undici", require("undici/package.json").version);
+console.log("Viewport", window.innerWidth, "matchMedia", typeof window.matchMedia, "min-width 640px", window.matchMedia?.("(min-width: 640px)").matches);
+window.close();

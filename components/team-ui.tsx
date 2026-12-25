@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { flushSync } from "react-dom";
+import { Notice, noticeButton, noticeClass } from "@/components/notices";
+import { TeamLink as Link } from "@/components/team-link";
+import { usePathname } from "next/navigation";
+import type { Failure, Role } from "@/lib/auth";
+// Loaded for its effect: from here on, a call brain refuses until the sign-in is fresh opens the Confirm it's you dialog.
+import "@/components/reauth";
+
+// Back to this page after signing in (with Google or a passkey; an emailed link always lands on /home).
+function SignInAgain({ text }: { text: string }) {
+  const path = usePathname();
+  return (
+    <Link href={`/login?next=${encodeURIComponent(path)}`} className="underline decoration-2 underline-offset-4">
+      {text}
+    </Link>
+  );
+}
+
+export const signInLink = (text: string) => <SignInAgain text={text} />;
+
+// A plan limit, in plain words with a link to the plan page. Brain's 402 plan_limit and the OAuth callback's `plan_limit` both end here.
+const limitWords: Record<string, string> = {
+  accounts: "Your plan's account limit is reached.",
+  members: "Your plan's team member limit is reached.",
+  automation: "Automations are not on your plan.",
+  inboxes: "Your plan's inbox limit is reached.",
+  contacts: "Your plan's contact limit is reached.",
+  learn_schedule: "That schedule is not on your plan.",
+  plan: "The team has no plan, so posts don't publish. Scheduled posts wait and go out once a plan is chosen.",
+};
+export const planLimit = (limit?: string) => (
+  <>
+    {limitWords[limit ?? ""] ?? "Your plan's limit is reached."}{" "}
+    <Link href="/billing" className="underline decoration-2 underline-offset-4">
+      Upgrade
+    </Link>
+  </>
+);
+
+const messages: Partial<Record<Failure, ReactNode>> = {
+  captcha_failed: "The check didn't pass. Try again.",
+  captcha_unavailable: "We couldn't check that right now. Try again in a minute.",
+  review_account: "The demo account used for app review cannot do this.",
+  email_mismatch: "That is not the email address of this account. Check it and try again.",
+  owns_shared_team: "You own a team that other people belong to. Make someone else an owner or delete that team first.",
+  stripe_failed: "We could not cancel the paid plan with our payment provider, so nothing was deleted. Try again in a moment, or email info@socialreins.com.",
+  plan_limit: planLimit(),
+  plan_limit_accounts: planLimit("accounts"),
+  plan_limit_members: planLimit("members"),
+  plan_limit_automation: planLimit("automation"),
+  plan_limit_plan: planLimit("plan"),
+  plan_limit_inboxes: planLimit("inboxes"),
+  plan_limit_contacts: planLimit("contacts"),
+  plan_limit_learn_schedule: planLimit("learn_schedule"),
+  forbidden: "Your role in this team can't do that.",
+  not_found: "That is no longer there. Reload the page to see the latest.",
+  invalid_name: "Use a name of 1 to 60 characters.",
+  name_taken: "Another set already has that name. Pick a different one.",
+  too_many_sets: "This team already has 50 sets, the most allowed. Delete one first.",
+  default_set: "The set that holds every account can't be deleted.",
+  invalid_sets: "One of those sets no longer exists. Reload the page and try again.",
+  default_set_required: "An account can't leave the set that holds every account.",
+  // The form checks the address while it is typed (SlugField), so these only show when that check was missed.
+  invalid_slug: "That address is reserved or not allowed. Pick a different one.",
+  slug_taken: "That address is taken, or another team gave it up lately. Pick a different one.",
+  slug_changed_too_often: "The address was changed 3 times in the last 30 days, the most allowed. Try again later.",
+  invalid_role: "Pick one of the roles in the list.",
+  invalid_email: "That email address doesn't look right. Check it and try again.",
+  already_member: "That person is already in this team.",
+  already_invited: "That email was invited a moment ago. Try again.",
+  mail_failed: "The invitation email couldn't be sent, so no invitation was made. Try again later.",
+  last_owner: "A team needs at least one owner. Make someone else an owner first.",
+  last_team: "This is your only team, so it can't be deleted. Create or join another team first.",
+  // The dialog (components/reauth.tsx) was closed before it was done.
+  reauth_required: "You did not confirm it is you, so nothing changed. Try again when you are ready.",
+  signed_out: <>You are signed out. {signInLink("Sign in again")} to continue.</>,
+  rate_limited: "Too many attempts. Wait a while, then try again.",
+  timeout: "The server took too long to answer. Try again in a moment.",
+  error: "Something went wrong. Try again in a moment.",
+};
+
+export const problemText = (p: Failure, overrides: Partial<Record<Failure, ReactNode>> = {}) =>
+  overrides[p] ?? messages[p] ?? messages.error;
+
+export const roleName: Record<Role, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+
+export const linkButton =
+  "font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep disabled:cursor-progress disabled:opacity-70";
+
+export const isFailure = (r: unknown): r is Failure => typeof r === "string" && r !== "ok";
+
+// One status line per section: a pending key, the last failure, or a success message that takes focus.
+// A search box's text goes into ?q= a moment after the typing stops, with replaceState so it adds no history.
+// `q` is what the address holds now.
+// `carried` holds the text a router navigation already under way puts in the address (a saved view, Clear): this must not
+// write it too. It would write from the address as it still is, and so bring back the filters that navigation removes
+// whenever the navigation takes longer than the pause. The caller empties it (null) when the box is typed in.
+export function useSearchInUrl(search: string, q: string, carried?: RefObject<string | null>) {
+  useEffect(() => {
+    const next = search.trim();
+    if (next === q || (carried && next === carried.current)) return;
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      if (next) url.searchParams.set("q", next);
+      else url.searchParams.delete("q");
+      window.history.replaceState(null, "", url);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search, q, carried]);
+}
+
+export function useAction() {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Failure | null>(null);
+  const [done, setDone] = useState<{ text: string; n: number } | null>(null);
+  // Which action the current problem came from, when one section runs several.
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+
+  async function run<T>(key: string, call: () => Promise<T | Failure>, onOk: (r: T) => string | void) {
+    // Clear the old messages first so a repeated identical one is announced again.
+    flushSync(() => {
+      setProblem(null);
+      setFailedKey(null);
+      setDone(null);
+      setBusy(key);
+    });
+    const r = await call();
+    // Re-enable the buttons now, so a caller can move focus back onto one.
+    flushSync(() => setBusy(null));
+    if (isFailure(r)) {
+      setProblem(r);
+      setFailedKey(key);
+      return false;
+    }
+    const text = onOk(r as T);
+    if (text) setDone((d) => ({ text, n: (d?.n ?? 0) + 1 }));
+    return true;
+  }
+
+  return { busy, problem, failedKey, done, run };
+}
+
+export function Status({
+  problem,
+  done,
+  overrides,
+  notice,
+}: {
+  problem: Failure | null;
+  done: { text: string; n: number } | null;
+  overrides?: Partial<Record<Failure, ReactNode>>;
+  // Show it in the top right notice stack, with Dismiss, instead of in the page. It stays until dismissed or replaced.
+  notice?: boolean;
+}) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const n = done?.n;
+  // The message a person dismissed: a new one (another problem, another save) shows again.
+  const [shut, setShut] = useState<unknown>(null);
+  const now = problem ?? done;
+  useEffect(() => {
+    if (n) ref.current?.focus();
+  }, [n]);
+  // Nothing shown, so a repeat of the same problem shows again.
+  if (!now && shut !== null) setShut(null);
+  if (!problem && !done) return null;
+  if (notice) {
+    if (now === shut) return null;
+    return (
+      <Notice>
+        <div className={noticeClass}>
+          <p ref={ref} tabIndex={-1} role={problem ? "alert" : "status"} className="min-w-0 flex-1 outline-none">
+            {problem ? problemText(problem, overrides) : done!.text}
+          </p>
+          <button type="button" className={noticeButton} onClick={() => setShut(now)}>
+            Dismiss
+          </button>
+        </div>
+      </Notice>
+    );
+  }
+  if (problem)
+    return (
+      <p role="alert" className="waitlist-error">
+        {problemText(problem, overrides)}
+      </p>
+    );
+  return (
+    <p ref={ref} tabIndex={-1} role="status" className="waitlist-done">
+      {done!.text}
+    </p>
+  );
+}
